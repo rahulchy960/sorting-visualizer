@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min
 
@@ -12,10 +12,44 @@ const App = () => {
   const [isSorting, setIsSorting] = useState(false)
   const [active, setActive] = useState({ i: null, j: null, k: null, pivot: null, range: null })
   const [stats, setStats] = useState({ swaps: 0, comparisons: 0 })
+  const [elapsedMs, setElapsedMs] = useState(0)
   const [algo, setAlgo] = useState('quicksort') // 'quicksort' | 'quicksort-optimized'
   const [showInfo, setShowInfo] = useState(false)
 
   const cancelRef = useRef({ cancel: false, paused: false })
+  const timerRef = useRef(null)
+  const startTimeRef = useRef(null)
+
+  useEffect(() => {
+    if (!isSorting) {
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
+      }
+      return
+    }
+
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+    }
+
+    if (startTimeRef.current == null) {
+      startTimeRef.current = performance.now()
+      setElapsedMs(0)
+    }
+
+    timerRef.current = setInterval(() => {
+      if (startTimeRef.current == null) return
+      setElapsedMs(Math.round(performance.now() - startTimeRef.current))
+    }, 100)
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [isSorting])
 
   function genArray(n) {
     // 50% same element, 50% random values
@@ -46,8 +80,10 @@ const App = () => {
     setIsSorting(false)
     setStats({ swaps: 0, comparisons: 0 })
     setActive({ i: null, j: null, k: null, pivot: null, range: null })
+    startTimeRef.current = null
+    setElapsedMs(0)
     setArray(genArray(size))
-  }, [size])
+  }, [size, genArray])
 
   const handleSizeChange = (val) => {
     const n = Number(val)
@@ -56,6 +92,8 @@ const App = () => {
     setIsSorting(false)
     setStats({ swaps: 0, comparisons: 0 })
     setActive({ i: null, j: null, k: null, pivot: null, range: null })
+    startTimeRef.current = null
+    setElapsedMs(0)
     setArray(genArray(n))
   }
 
@@ -139,6 +177,8 @@ const App = () => {
 
   const startSort = async () => {
     if (isSorting) return
+    startTimeRef.current = performance.now()
+    setElapsedMs(0)
     setIsSorting(true)
     cancelRef.current.cancel = false
     try {
@@ -151,6 +191,10 @@ const App = () => {
     } catch (e) {
       // cancelled; ignore
     } finally {
+      if (startTimeRef.current != null) {
+        setElapsedMs(Math.round(performance.now() - startTimeRef.current))
+        startTimeRef.current = null
+      }
       setActive({ i: null, j: null, k: null, pivot: null, range: null })
       setIsSorting(false)
       cancelRef.current.cancel = false
@@ -253,6 +297,7 @@ const App = () => {
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-300">
             <span>Comparisons: <span className="font-semibold text-slate-100">{stats.comparisons}</span></span>
             <span>Swaps: <span className="font-semibold text-slate-100">{stats.swaps}</span></span>
+            <span>Time: <span className="font-semibold text-slate-100">{(elapsedMs / 1000).toFixed(2)}s</span></span>
           </div>
         </section>
 
